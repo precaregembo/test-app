@@ -1,0 +1,27 @@
+name: deploy
+
+on:
+  push:
+    branches: [develop, release, main]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # develop -> development, release -> test, main -> production
+    environment: ${{ github.ref_name == 'main' && 'production' || github.ref_name == 'release' && 'test' || 'development' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Start the app and check /health
+        env:
+          PORT: 3000
+        run: |
+          npm start &
+          body=$(curl --silent --show-error --fail --max-time 5 --retry 10 --retry-delay 1 --retry-connrefused "http://localhost:$PORT/health")
+          echo "/health returned: $body"
+          [ "$body" = ok ]
